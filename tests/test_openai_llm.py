@@ -4,6 +4,7 @@ import httpx2
 import pytest
 from openai import OpenAI
 
+from ai_agent.harness.llm import Message, Usage
 from ai_agent.harness.loop import run_loop
 from ai_agent.harness.openai_llm import OpenAILLM
 from ai_agent.tools.orders import GET_ORDER
@@ -20,6 +21,13 @@ def response(*output, status="completed"):
         "parallel_tool_calls": True,
         "tool_choice": "auto",
         "tools": [],
+        "usage": {
+            "input_tokens": 100,
+            "input_tokens_details": {"cached_tokens": 0},
+            "output_tokens": 10,
+            "output_tokens_details": {"reasoning_tokens": 0},
+            "total_tokens": 110,
+        },
     }
 
 
@@ -64,6 +72,11 @@ def test_tool_call_round_trip():
     assert question == {"role": "user", "content": "Where is A42?"}
     assert call["call_id"] == result["call_id"] == "call_1"
     assert result["output"] == "blocked: payment pending"
+
+
+def test_reports_token_usage():
+    llm, _ = make_llm(response(ANSWER))
+    assert llm.complete([Message("user", "hi")], []).usage == Usage(100, 10)
 
 
 def test_incomplete_response_is_an_error():

@@ -1,7 +1,12 @@
 """ReAct loop: ask the model, run the tools it chooses, feed the results back."""
 
-from ai_agent.harness.llm import LLM, Message, ToolCall
+import logging
+
+from ai_agent.harness.llm import LLM, Message, ToolCall, Usage
 from ai_agent.harness.tool import Tool
+
+log = logging.getLogger(__name__)
+MAX_LOGGED_CHARS = 200
 
 
 class StepLimitError(RuntimeError):
@@ -11,14 +16,50 @@ class StepLimitError(RuntimeError):
 def run_loop(llm: LLM, tools: list[Tool], task: str, max_steps: int = 5) -> str:
     tools_by_name = {tool.name: tool for tool in tools}
     messages = [Message("user", task)]
-    for _ in range(max_steps):
+    total = Usage()
+    for step in range(1, max_steps + 1):
         reply = llm.complete(messages, tools)
+        total += reply.usage
+        log.info(
+            "step %d: %d tool call(s), tokens in=%d out=%d",
+            step,
+            len(reply.tool_calls),
+            reply.usage.input_tokens,
+            reply.usage.output_tokens,
+        )
         if not reply.tool_calls:
+            log.info(
+                "done in %d step(s), total tokens in=%d out=%d",
+                step,
+                total.input_tokens,
+                total.output_tokens,
+            )
             return reply.text
         messages.append(Message("assistant", reply.text, tool_calls=reply.tool_calls))
         for call in reply.tool_calls:
-            messages.append(_run_tool(tools_by_name, call))
+            result = _run_tool(tools_by_name, call)
+            log.info(
+                "  %s(%s) -> %s%s",
+                call.name,
+                _short(call.args),
+                "ERROR " if result.is_error else "",
+                _short(result.content),
+            )
+            messages.append(result)
+    log.warning(
+        "stopped at the step limit (%d), total tokens in=%d out=%d",
+        max_steps,
+        total.input_tokens,
+        total.output_tokens,
+    )
     raise StepLimitError(f"No answer after {max_steps} steps")
+
+
+def _short(value: object) -> str:
+    text = str(value).replace("\n", " ")
+    if len(text) <= MAX_LOGGED_CHARS:
+        return text
+    return text[:MAX_LOGGED_CHARS] + "..."
 
 
 def _run_tool(tools_by_name: dict[str, Tool], call: ToolCall) -> Message:

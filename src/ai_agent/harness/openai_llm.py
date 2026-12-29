@@ -5,7 +5,7 @@ from typing import Any
 
 from openai import OpenAI
 
-from ai_agent.harness.llm import Message, Reply, ToolCall
+from ai_agent.harness.llm import Message, Reply, ToolCall, Usage
 from ai_agent.harness.tool import Tool
 
 
@@ -28,7 +28,10 @@ class OpenAILLM:
             for item in response.output
             if item.type == "function_call"
         ]
-        return Reply(text=response.output_text, tool_calls=calls)
+        usage = Usage()
+        if response.usage:
+            usage = Usage(response.usage.input_tokens, response.usage.output_tokens)
+        return Reply(text=response.output_text, tool_calls=calls, usage=usage)
 
 
 def _to_items(message: Message) -> list[dict[str, Any]]:

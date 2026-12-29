@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 
@@ -10,6 +11,10 @@ from ai_agent.harness.openai_llm import OpenAILLM
 
 
 def main() -> None:
+    # Logs go to stderr, so stdout holds only the answer.
+    logging.basicConfig(format="%(message)s")
+    logging.getLogger("ai_agent").setLevel(logging.INFO)
+
     load_dotenv(".env")
     try:
         config = load_config(os.environ)

@@ -1,7 +1,10 @@
+import logging
+from dataclasses import replace
+
 import pytest
 
 from ai_agent.controller.controller import handle_request
-from ai_agent.harness.llm import FakeLLM, Reply, ToolCall
+from ai_agent.harness.llm import FakeLLM, Reply, ToolCall, Usage
 from ai_agent.harness.loop import StepLimitError, run_loop
 from ai_agent.tools.orders import GET_ORDER
 
@@ -61,3 +64,29 @@ def test_loop_stops_at_step_limit():
     llm = ScriptedLLM(*[Reply(tool_calls=[call])] * 2)
     with pytest.raises(StepLimitError):
         run_loop(llm, [GET_ORDER], "task", max_steps=2)
+
+
+def test_logs_each_step_and_total_tokens(caplog):
+    caplog.set_level(logging.INFO, logger="ai_agent")
+    call = ToolCall("a", "get_order", {"order_id": "A42"})
+    llm = ScriptedLLM(
+        Reply(tool_calls=[call], usage=Usage(100, 10)),
+        Reply(text="done", usage=Usage(150, 20)),
+    )
+    run_loop(llm, [GET_ORDER], "task")
+    assert caplog.messages == [
+        "step 1: 1 tool call(s), tokens in=100 out=10",
+        "  get_order({'order_id': 'A42'}) -> blocked: payment pending",
+        "step 2: 0 tool call(s), tokens in=150 out=20",
+        "done in 2 step(s), total tokens in=250 out=30",
+    ]
+
+
+def test_long_tool_results_are_shortened_in_logs_only(caplog):
+    caplog.set_level(logging.INFO, logger="ai_agent")
+    tool = replace(GET_ORDER, run=lambda order_id: "x" * 5000)
+    call = ToolCall("a", "get_order", {"order_id": "A42"})
+    llm = ScriptedLLM(Reply(tool_calls=[call]), Reply(text="done"))
+    run_loop(llm, [tool], "task")
+    assert max(len(message) for message in caplog.messages) < 300
+    assert len(llm.messages[-1].content) == 5000
