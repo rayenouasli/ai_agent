@@ -13,15 +13,24 @@ class StepLimitError(RuntimeError):
     pass
 
 
-def run_loop(llm: LLM, tools: list[Tool], task: str, max_steps: int = 5) -> str:
+def run_loop(
+    llm: LLM,
+    tools: list[Tool],
+    task: str,
+    *,
+    name: str = "agent",
+    instructions: str = "",
+    max_steps: int = 5,
+) -> str:
     tools_by_name = {tool.name: tool for tool in tools}
     messages = [Message("user", task)]
     total = Usage()
     for step in range(1, max_steps + 1):
-        reply = llm.complete(messages, tools)
+        reply = llm.complete(messages, tools, instructions)
         total += reply.usage
         log.info(
-            "step %d: %d tool call(s), tokens in=%d out=%d",
+            "[%s] step %d: %d tool call(s), tokens in=%d out=%d",
+            name,
             step,
             len(reply.tool_calls),
             reply.usage.input_tokens,
@@ -29,7 +38,8 @@ def run_loop(llm: LLM, tools: list[Tool], task: str, max_steps: int = 5) -> str:
         )
         if not reply.tool_calls:
             log.info(
-                "done in %d step(s), total tokens in=%d out=%d",
+                "[%s] done in %d step(s), total tokens in=%d out=%d",
+                name,
                 step,
                 total.input_tokens,
                 total.output_tokens,
@@ -39,7 +49,8 @@ def run_loop(llm: LLM, tools: list[Tool], task: str, max_steps: int = 5) -> str:
         for call in reply.tool_calls:
             result = _run_tool(tools_by_name, call)
             log.info(
-                "  %s(%s) -> %s%s",
+                "[%s]   %s(%s) -> %s%s",
+                name,
                 call.name,
                 _short(call.args),
                 "ERROR " if result.is_error else "",
@@ -47,7 +58,8 @@ def run_loop(llm: LLM, tools: list[Tool], task: str, max_steps: int = 5) -> str:
             )
             messages.append(result)
     log.warning(
-        "stopped at the step limit (%d), total tokens in=%d out=%d",
+        "[%s] stopped at the step limit (%d), total tokens in=%d out=%d",
+        name,
         max_steps,
         total.input_tokens,
         total.output_tokens,

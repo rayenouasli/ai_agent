@@ -64,10 +64,13 @@ def make_llm(*replies):
 
 def test_tool_call_round_trip():
     llm, sent = make_llm(response(CALL), response(ANSWER))
-    assert run_loop(llm, [GET_ORDER], "Where is A42?") == "It is blocked."
+    assert run_loop(
+        llm, [GET_ORDER], "Where is A42?", instructions="Be brief."
+    ) == "It is blocked."
 
     assert sent[0]["tools"][0]["name"] == "get_order"
     assert sent[0]["store"] is False
+    assert sent[0]["instructions"] == "Be brief."
     question, call, result = sent[1]["input"]
     assert question == {"role": "user", "content": "Where is A42?"}
     assert call["call_id"] == result["call_id"] == "call_1"

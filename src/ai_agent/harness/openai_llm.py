@@ -14,9 +14,12 @@ class OpenAILLM:
         self._client = client
         self._model = model
 
-    def complete(self, messages: list[Message], tools: list[Tool]) -> Reply:
+    def complete(
+        self, messages: list[Message], tools: list[Tool], instructions: str = ""
+    ) -> Reply:
         response = self._client.responses.create(
             model=self._model,
+            instructions=instructions or None,
             input=[item for message in messages for item in _to_items(message)],
             tools=[_to_tool(tool) for tool in tools],
             store=False,  # we resend the full history, so OpenAI need not keep it

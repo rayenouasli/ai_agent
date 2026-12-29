@@ -1,4 +1,4 @@
-"""The interface every LLM provider must implement, plus a fake one."""
+"""The interface every LLM provider must implement."""
 
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -42,14 +42,6 @@ class Message:
 
 
 class LLM(Protocol):
-    def complete(self, messages: list[Message], tools: list[Tool]) -> Reply: ...
-
-
-class FakeLLM:
-    """Calls get_order once, then answers with what the tool returned."""
-
-    def complete(self, messages: list[Message], tools: list[Tool]) -> Reply:
-        last = messages[-1]
-        if last.role == "tool":
-            return Reply(text=f"Result: {last.content}")
-        return Reply(tool_calls=[ToolCall("call_1", "get_order", {"order_id": "A42"})])
+    def complete(
+        self, messages: list[Message], tools: list[Tool], instructions: str = ""
+    ) -> Reply: ...
