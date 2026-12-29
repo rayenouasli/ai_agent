@@ -2,6 +2,7 @@
 
 import logging
 
+from ai_agent.harness.budget import BudgetExceededError
 from ai_agent.harness.llm import LLM, Message, ToolCall, Usage
 from ai_agent.harness.tool import Tool
 
@@ -82,6 +83,8 @@ def _run_tool(tools_by_name: dict[str, Tool], call: ToolCall) -> Message:
         )
     try:
         result = tool.run(**call.args)
+    except BudgetExceededError:  # raised inside a subagent: stop everything
+        raise
     except Exception as error:  # let the model see the failure and recover
         return Message("tool", str(error), tool_call_id=call.id, is_error=True)
     return Message("tool", result, tool_call_id=call.id)

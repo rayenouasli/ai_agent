@@ -26,5 +26,5 @@ pytest
 | `controller/` | entry point for a request |
 | `supervisors/` | delegates to subagents |
 | `subagents/` | one focused task each |
-| `harness/` | ReAct loop, LLM interface and OpenAI client, step limit |
+| `harness/` | ReAct loop, LLM interface and OpenAI client, step limit and request budget |
 | `tools/` | functions the agent can call |
