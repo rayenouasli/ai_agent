@@ -1,37 +1,42 @@
 """The interface every LLM provider must implement, plus a fake one."""
 
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
+
+from ai_agent.harness.tool import Tool
 
 
 @dataclass
 class ToolCall:
+    id: str  # links the call to its result
     name: str
-    args: dict[str, str]
+    args: dict[str, Any]
 
 
 @dataclass
 class Reply:
     text: str = ""
-    tool_call: ToolCall | None = None
+    tool_calls: list[ToolCall] = field(default_factory=list)
 
 
 @dataclass
 class Message:
     role: str  # "user", "assistant" or "tool"
     content: str
-    tool_call: ToolCall | None = field(default=None)
+    tool_calls: list[ToolCall] = field(default_factory=list)  # assistant only
+    tool_call_id: str | None = None  # tool only: the call this answers
+    is_error: bool = False  # tool only
 
 
 class LLM(Protocol):
-    def complete(self, messages: list[Message]) -> Reply: ...
+    def complete(self, messages: list[Message], tools: list[Tool]) -> Reply: ...
 
 
 class FakeLLM:
     """Calls get_order once, then answers with what the tool returned."""
 
-    def complete(self, messages: list[Message]) -> Reply:
+    def complete(self, messages: list[Message], tools: list[Tool]) -> Reply:
         last = messages[-1]
         if last.role == "tool":
             return Reply(text=f"Result: {last.content}")
-        return Reply(tool_call=ToolCall("get_order", {"order_id": "A42"}))
+        return Reply(tool_calls=[ToolCall("call_1", "get_order", {"order_id": "A42"})])
