@@ -1,8 +1,7 @@
 """Replies are scripted, so these test the wiring, not the LLM's choices."""
 
-from ai_agent.controller.controller import handle_request
 from ai_agent.harness.llm import Reply, ToolCall
-from scripted_llm import ScriptedLLM
+from scripted_llm import ScriptedLLM, handle_request
 
 
 def call(tool, **args):
@@ -35,13 +34,15 @@ def test_two_subagents():
         call("get_order", order_id="A42"),
         Reply(text="Blocked, payment pending."),
         call("ask_refunds", task="Refund an order with payment pending?"),
-        call("get_refund_policy"),
+        call("search_docs", query="pending payment"),
         Reply(text="Nothing to refund yet."),
         Reply(text="Not charged, so no refund is needed."),
     )
     answer = handle_request(llm, "A42 is blocked, can I get a refund?")
     assert answer == "Not charged, so no refund is needed."
-    assert llm.requests[4].tool_names == ["get_refund_policy"]
+    assert llm.requests[4].tool_names == ["search_docs"]
+    found = llm.requests[5].messages[-1].content
+    assert found == "[refunds.md] Refunds > Window\nWithin 30 days."
     results = [m.content for m in llm.requests[-1].messages if m.role == "tool"]
     assert results == ["Blocked, payment pending.", "Nothing to refund yet."]
 

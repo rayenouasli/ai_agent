@@ -7,6 +7,7 @@ from ai_agent.harness.budget import BudgetedLLM, Limits
 from ai_agent.harness.llm import LLM, Message
 from ai_agent.memory.episodic import EpisodicMemory
 from ai_agent.memory.session import Session
+from ai_agent.rag.index import DocumentSearch
 from ai_agent.supervisors.support import support_supervisor
 
 log = logging.getLogger(__name__)
@@ -15,6 +16,8 @@ log = logging.getLogger(__name__)
 def handle_request(
     llm: LLM,
     request: str,
+    *,
+    docs: DocumentSearch,
     limits: Limits = Limits(),
     session: Session | None = None,
     episodic: EpisodicMemory | None = None,
@@ -26,7 +29,7 @@ def handle_request(
 
     budget = BudgetedLLM(llm, limits)  # a fresh budget for every request
     try:
-        answer = support_supervisor(budget, request, background + history)
+        answer = support_supervisor(budget, request, docs, background + history)
     finally:  # also logged when the request fails
         log.info(
             "[request] %d LLM call(s), %d tokens, %.1fs",

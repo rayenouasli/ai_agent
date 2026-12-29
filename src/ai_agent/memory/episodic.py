@@ -1,17 +1,16 @@
 """Episodic memory: find a user's similar past requests by meaning."""
 
-import struct
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from redis import Redis, ResponseError
-from redis.commands.search.field import TagField, VectorField
-from redis.commands.search.index_definition import IndexDefinition, IndexType
+from redis import Redis
+from redis.commands.search.field import TagField
 from redis.commands.search.query import Query
 
 from ai_agent.memory.embeddings import Embedder
 from ai_agent.memory.keys import user_key
+from ai_agent.redis_util import ensure_index, pack
 
 MAX_RESULTS = 3
 MAX_DISTANCE = 0.6  # cosine distance, 0 = same meaning; tune on real requests
@@ -52,7 +51,7 @@ class EpisodicMemory:
             .return_fields("date", "question", "answer", "distance")
             .dialect(2)
         )
-        found = self._redis.ft(self._index).search(query, {"v": _pack(vector)})
+        found = self._redis.ft(self._index).search(query, {"v": pack(vector)})
         return [
             Episode(doc.date, doc.question, doc.answer)
             for doc in found.docs
@@ -70,34 +69,17 @@ class EpisodicMemory:
                     "date": datetime.now(UTC).date().isoformat(),
                     "question": question,
                     "answer": answer,
-                    "embedding": _pack(vector),
+                    "embedding": pack(vector),
                 },
             )
             pipe.expire(key, TTL_SECONDS)
             pipe.execute()
 
     def _ensure_index(self) -> None:
-        fields = [
-            TagField("user"),
-            VectorField(
-                "embedding",
-                "FLAT",  # exact search; switch to HNSW for very large stores
-                {
-                    "TYPE": "FLOAT32",
-                    "DIM": self._embedder.dimensions,
-                    "DISTANCE_METRIC": "COSINE",
-                },
-            ),
-        ]
-        definition = IndexDefinition(
-            prefix=[f"{self._namespace}:"], index_type=IndexType.HASH
+        ensure_index(
+            self._redis,
+            self._index,
+            f"{self._namespace}:",
+            self._embedder.dimensions,
+            [TagField("user")],
         )
-        try:
-            self._redis.ft(self._index).create_index(fields, definition=definition)
-        except ResponseError as error:
-            if "already exists" not in str(error).lower():
-                raise
-
-
-def _pack(vector: list[float]) -> bytes:
-    return struct.pack(f"<{len(vector)}f", *vector)

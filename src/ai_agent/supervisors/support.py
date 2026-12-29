@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from ai_agent.harness.llm import LLM, Message
 from ai_agent.harness.loop import run_loop
 from ai_agent.harness.tool import Tool
+from ai_agent.rag.index import DocumentSearch
 from ai_agent.subagents.orders import order_subagent
 from ai_agent.subagents.refunds import refund_subagent
 
@@ -13,22 +14,26 @@ INSTRUCTIONS = (
     "combine their answers into one short reply to the customer. "
     "Use only the specialists you need, and ask them one after the other when "
     "one answer affects the next question. Never invent order details or policy. "
+    "Keep the sources they cite, e.g. [refunds.md]. "
     "If no specialist can help, say so."
 )
 
 
 def support_supervisor(
-    llm: LLM, goal: str, history: Sequence[Message] = ()
+    llm: LLM, goal: str, docs: DocumentSearch, history: Sequence[Message] = ()
 ) -> str:
+    def ask_refunds(llm: LLM, task: str) -> str:
+        return refund_subagent(llm, task, docs)
+
     specialists = [
         _as_tool(
             llm, order_subagent, "ask_orders", "Ask about the status of an order."
         ),
         _as_tool(
             llm,
-            refund_subagent,
+            ask_refunds,
             "ask_refunds",
-            "Ask whether a refund is possible. Does not have access to orders.",
+            "Ask about refund and cancellation rules. Cannot look up orders.",
         ),
     ]
     return run_loop(

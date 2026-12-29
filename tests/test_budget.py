@@ -1,9 +1,8 @@
 import pytest
 
-from ai_agent.controller.controller import handle_request
 from ai_agent.harness.budget import BudgetedLLM, BudgetExceededError, Limits
 from ai_agent.harness.llm import Reply, ToolCall, Usage
-from scripted_llm import ScriptedLLM
+from scripted_llm import ScriptedLLM, handle_request
 
 
 def test_call_limit():
@@ -40,12 +39,12 @@ def test_budget_is_shared_and_stops_the_whole_request():
     llm = ScriptedLLM(ask, get, Reply(text="never sent"))
     # 1 supervisor call + 1 subagent call; the subagent's next call is refused.
     with pytest.raises(BudgetExceededError):
-        handle_request(llm, "Where is A42?", Limits(max_calls=2))
+        handle_request(llm, "Where is A42?", limits=Limits(max_calls=2))
     assert len(llm.requests) == 2  # the supervisor did not carry on
 
 
 def test_each_request_gets_a_fresh_budget():
     llm = ScriptedLLM(Reply(text="one"), Reply(text="two"))
     limits = Limits(max_calls=1)
-    assert handle_request(llm, "first", limits) == "one"
-    assert handle_request(llm, "second", limits) == "two"
+    assert handle_request(llm, "first", limits=limits) == "one"
+    assert handle_request(llm, "second", limits=limits) == "two"

@@ -2,11 +2,10 @@ import pytest
 from fakeredis import FakeRedis
 from redis import ConnectionError as RedisConnectionError
 
-from ai_agent.controller.controller import handle_request
 from ai_agent.harness.budget import BudgetExceededError, Limits
 from ai_agent.harness.llm import Reply
 from ai_agent.memory.session import MAX_EXCHANGES, TTL_SECONDS, Session
-from scripted_llm import ScriptedLLM
+from scripted_llm import ScriptedLLM, handle_request
 
 
 @pytest.fixture
@@ -47,7 +46,7 @@ def test_keeps_only_recent_exchanges_and_expires(redis):
 def test_failed_request_is_not_saved(redis):
     session = Session(redis, "demo")
     with pytest.raises(BudgetExceededError):
-        handle_request(ScriptedLLM(), "hi", Limits(max_calls=0), session)
+        handle_request(ScriptedLLM(), "hi", limits=Limits(max_calls=0), session=session)
     assert session.load() == []
 
 

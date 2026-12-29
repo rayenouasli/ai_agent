@@ -5,9 +5,7 @@ import sys
 
 from dotenv import load_dotenv
 from openai import OpenAI, OpenAIError
-from redis import Redis, RedisError
-from redis.backoff import ExponentialBackoff
-from redis.retry import Retry
+from redis import RedisError
 
 from ai_agent.config import load_config
 from ai_agent.controller.controller import handle_request
@@ -17,6 +15,8 @@ from ai_agent.harness.openai_llm import OpenAILLM
 from ai_agent.memory.embeddings import OpenAIEmbedder
 from ai_agent.memory.episodic import EpisodicMemory
 from ai_agent.memory.session import Session
+from ai_agent.rag.index import DocumentIndex
+from ai_agent.redis_util import connect
 
 
 def main() -> None:
@@ -34,23 +34,23 @@ def main() -> None:
     try:
         config = load_config(os.environ)
         client = OpenAI(api_key=config.openai_api_key, timeout=30, max_retries=1)
-        redis = Redis.from_url(
-            config.redis_url,
-            socket_connect_timeout=3,
-            socket_timeout=3,
-            retry=Retry(ExponentialBackoff(), 1),  # default is 10: a long wait
-        )
+        redis = connect(config.redis_url)
+        embedder = OpenAIEmbedder(client)
+        docs = DocumentIndex(redis, embedder)
         session = episodic = None
         if args.session is not None:
             session = Session(redis, args.session, args.user)
         if args.user is not None:
-            episodic = EpisodicMemory(redis, OpenAIEmbedder(client), args.user)
+            episodic = EpisodicMemory(redis, embedder, args.user)
     except ValueError as error:
         sys.exit(str(error))
 
     llm = OpenAILLM(client, config.openai_model)
     try:
-        print(handle_request(llm, args.request, session=session, episodic=episodic))
+        answer = handle_request(
+            llm, args.request, docs=docs, session=session, episodic=episodic
+        )
+        print(answer)
     except OpenAIError as error:
         sys.exit(f"OpenAI request failed: {error}")
     except RedisError as error:

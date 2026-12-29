@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 
+from ai_agent.controller import controller
 from ai_agent.harness.llm import Message
 from ai_agent.harness.tool import Tool
+from ai_agent.rag.chunks import Chunk
 
 
 @dataclass
@@ -25,3 +27,13 @@ class ScriptedLLM:
     def complete(self, messages, tools, instructions=""):
         self.requests.append(Request(list(messages), tools, instructions))
         return self.replies.pop(0)
+
+
+class FakeDocs:
+    def search(self, question):
+        return [Chunk("refunds.md", "Refunds > Window", "Within 30 days.")]
+
+
+def handle_request(*args, **kwargs):
+    """The real controller, with fake documents unless a test gives its own."""
+    return controller.handle_request(*args, **{"docs": FakeDocs(), **kwargs})

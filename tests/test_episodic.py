@@ -1,19 +1,13 @@
-"""Vector search needs a real Redis: docker compose up -d --wait"""
-
-import uuid
-
 import pytest
 from fakeredis import FakeRedis
-from redis import ConnectionError as RedisConnectionError
 from redis import Redis
 from redis.backoff import NoBackoff
 from redis.retry import Retry
 
-from ai_agent.controller.controller import handle_request
 from ai_agent.harness.llm import Reply
 from ai_agent.memory.episodic import MAX_RESULTS, EpisodicMemory
 from ai_agent.memory.session import Session
-from scripted_llm import ScriptedLLM
+from scripted_llm import ScriptedLLM, handle_request
 
 ORDER, ORDER_LIKE, REFUND = [1.0, 0.0], [0.9, 0.1], [0.0, 1.0]
 
@@ -26,19 +20,9 @@ class FakeEmbedder:
 
 
 @pytest.fixture
-def memory_for():
-    """Builds memories in a namespace of their own, deleted after the test."""
-    redis = Redis(socket_connect_timeout=1, retry=Retry(NoBackoff(), 0))
-    try:
-        redis.ping()
-    except RedisConnectionError:
-        pytest.skip("Redis is not running")
-    namespace = f"test-{uuid.uuid4()}"
-    yield lambda user: EpisodicMemory(redis, FakeEmbedder(), user, namespace)
-    for key in redis.scan_iter(f"{namespace}:*"):
-        redis.delete(key)
-    if f"idx:{namespace}".encode() in redis.execute_command("FT._LIST"):
-        redis.ft(f"idx:{namespace}").dropindex()
+def memory_for(redis_namespace):
+    redis, namespace = redis_namespace
+    return lambda user: EpisodicMemory(redis, FakeEmbedder(), user, namespace)
 
 
 def test_recalls_similar_episodes_only(memory_for):

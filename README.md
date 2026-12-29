@@ -15,14 +15,17 @@ cp -n .env.example .env   # then fill in OPENAI_API_KEY
 ## Run and test
 
 ```bash
+docker compose up -d --wait    # Redis (needs Docker)
+python -m ai_agent.rag         # index docs/, again after every change to it
 python -m ai_agent "Where is order A42?"
 pytest
 ```
 
-To remember a conversation, start Redis (needs Docker) and name a session:
+The files in `docs/` are dummy data for now. Replace them with real Markdown documents.
+
+To remember a conversation, name a session:
 
 ```bash
-docker compose up -d --wait
 python -m ai_agent --session demo "Where is order A42?"
 python -m ai_agent --session demo "Can I get a refund for it?"
 ```
@@ -42,4 +45,5 @@ python -m ai_agent --user alice "Why was my order blocked last time?"
 | `subagents/` | one focused task each |
 | `harness/` | ReAct loop, LLM interface and OpenAI client, step limit and request budget |
 | `memory/` | session memory and episodic memory in Redis |
+| `rag/` | splits, indexes and searches the documents in `docs/` |
 | `tools/` | functions the agent can call |
