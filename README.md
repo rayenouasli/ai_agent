@@ -27,6 +27,12 @@ python -m ai_agent --session demo "Where is order A42?"
 python -m ai_agent --session demo "Can I get a refund for it?"
 ```
 
+To also recall similar requests from a user's earlier conversations, add `--user`:
+
+```bash
+python -m ai_agent --user alice "Why was my order blocked last time?"
+```
+
 ## Layout
 
 | Folder | Role |
@@ -35,5 +41,5 @@ python -m ai_agent --session demo "Can I get a refund for it?"
 | `supervisors/` | delegates to subagents |
 | `subagents/` | one focused task each |
 | `harness/` | ReAct loop, LLM interface and OpenAI client, step limit and request budget |
-| `memory/` | session memory in Redis |
+| `memory/` | session memory and episodic memory in Redis |
 | `tools/` | functions the agent can call |

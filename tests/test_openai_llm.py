@@ -7,6 +7,7 @@ from openai import OpenAI
 from ai_agent.harness.llm import Message, Usage
 from ai_agent.harness.loop import run_loop
 from ai_agent.harness.openai_llm import OpenAILLM
+from ai_agent.memory.embeddings import OpenAIEmbedder
 from ai_agent.tools.orders import GET_ORDER
 
 
@@ -86,3 +87,16 @@ def test_incomplete_response_is_an_error():
     llm, _ = make_llm(response(status="incomplete"))
     with pytest.raises(RuntimeError, match="incomplete"):
         run_loop(llm, [], "task")
+
+
+def test_embedder_returns_the_vector():
+    def handler(request):
+        assert json.loads(request.content)["input"] == "hello"
+        data = [{"object": "embedding", "index": 0, "embedding": [0.5, 0.25]}]
+        usage = {"prompt_tokens": 1, "total_tokens": 1}
+        body = {"object": "list", "model": "m", "data": data, "usage": usage}
+        return httpx2.Response(200, json=body)
+
+    http = httpx2.Client(transport=httpx2.MockTransport(handler))
+    client = OpenAI(api_key="test", base_url="http://test/v1", http_client=http)
+    assert OpenAIEmbedder(client).embed("hello") == [0.5, 0.25]
