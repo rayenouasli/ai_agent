@@ -1,7 +1,7 @@
 # ai_agent
 
 A multi-agent system: controller -> supervisor -> subagents, each subagent running a ReAct loop.
-The LLM is a fake for now, so no API key is needed.
+It uses the OpenAI API. Tests run offline and need no API key.
 
 ## Setup
 
@@ -9,6 +9,7 @@ The LLM is a fake for now, so no API key is needed.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+cp -n .env.example .env   # then fill in OPENAI_API_KEY
 ```
 
 ## Run and test
@@ -25,5 +26,5 @@ pytest
 | `controller/` | entry point for a request |
 | `supervisors/` | delegates to subagents |
 | `subagents/` | one focused task each |
-| `harness/` | ReAct loop, LLM interface, step limit |
+| `harness/` | ReAct loop, LLM interface and OpenAI client, step limit |
 | `tools/` | functions the agent can call |
