@@ -19,6 +19,14 @@ python -m ai_agent "Where is order A42?"
 pytest
 ```
 
+To remember a conversation, start Redis (needs Docker) and name a session:
+
+```bash
+docker compose up -d --wait
+python -m ai_agent --session demo "Where is order A42?"
+python -m ai_agent --session demo "Can I get a refund for it?"
+```
+
 ## Layout
 
 | Folder | Role |
@@ -27,4 +35,5 @@ pytest
 | `supervisors/` | delegates to subagents |
 | `subagents/` | one focused task each |
 | `harness/` | ReAct loop, LLM interface and OpenAI client, step limit and request budget |
+| `memory/` | session memory in Redis |
 | `tools/` | functions the agent can call |

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 class Config:
     openai_api_key: str = field(repr=False)  # never print the key
     openai_model: str
+    redis_url: str
 
 
 def load_config(env: Mapping[str, str]) -> Config:
@@ -14,4 +15,8 @@ def load_config(env: Mapping[str, str]) -> Config:
         values[name] = env.get(name, "").strip()
         if not values[name]:
             raise ValueError(f"{name} is not set. See .env.example.")
-    return Config(values["OPENAI_API_KEY"], values["OPENAI_MODEL"])
+    return Config(
+        openai_api_key=values["OPENAI_API_KEY"],
+        openai_model=values["OPENAI_MODEL"],
+        redis_url=env.get("REDIS_URL", "").strip() or "redis://localhost:6379",
+    )

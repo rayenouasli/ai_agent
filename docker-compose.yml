@@ -1,0 +1,17 @@
+services:
+  redis:
+    # Redis 8 includes vector search, needed later for episodic memory
+    image: redis:8
+    command: redis-server --appendonly yes
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  redis-data:

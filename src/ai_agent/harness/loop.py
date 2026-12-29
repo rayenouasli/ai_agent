@@ -1,6 +1,7 @@
 """ReAct loop: ask the model, run the tools it chooses, feed the results back."""
 
 import logging
+from collections.abc import Sequence
 
 from ai_agent.harness.budget import BudgetExceededError
 from ai_agent.harness.llm import LLM, Message, ToolCall, Usage
@@ -21,10 +22,11 @@ def run_loop(
     *,
     name: str = "agent",
     instructions: str = "",
+    history: Sequence[Message] = (),
     max_steps: int = 5,
 ) -> str:
     tools_by_name = {tool.name: tool for tool in tools}
-    messages = [Message("user", task)]
+    messages = [*history, Message("user", task)]
     total = Usage()
     for step in range(1, max_steps + 1):
         reply = llm.complete(messages, tools, instructions)

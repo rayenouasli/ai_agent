@@ -1,8 +1,8 @@
 """Support supervisor: a ReAct loop whose tools are the subagents."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
-from ai_agent.harness.llm import LLM
+from ai_agent.harness.llm import LLM, Message
 from ai_agent.harness.loop import run_loop
 from ai_agent.harness.tool import Tool
 from ai_agent.subagents.orders import order_subagent
@@ -17,7 +17,9 @@ INSTRUCTIONS = (
 )
 
 
-def support_supervisor(llm: LLM, goal: str) -> str:
+def support_supervisor(
+    llm: LLM, goal: str, history: Sequence[Message] = ()
+) -> str:
     specialists = [
         _as_tool(
             llm, order_subagent, "ask_orders", "Ask about the status of an order."
@@ -30,7 +32,12 @@ def support_supervisor(llm: LLM, goal: str) -> str:
         ),
     ]
     return run_loop(
-        llm, specialists, goal, name="supervisor", instructions=INSTRUCTIONS
+        llm,
+        specialists,
+        goal,
+        name="supervisor",
+        instructions=INSTRUCTIONS,
+        history=history,
     )
 
 
